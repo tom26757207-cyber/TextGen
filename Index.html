@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>長照個案資料自動提取工具</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --secondary: #8b5cf6; /* AI 按鈕顏色 */
+            --secondary-hover: #7c3aed;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --border: #e5e7eb;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .container {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 900px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 32px;
+            margin-top: 20px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        p.subtitle {
+            text-align: center;
+            color: #6b7280;
+            margin-bottom: 24px;
+            font-size: 0.95rem;
+        }
+
+        .upload-zone {
+            border: 2px dashed #9ca3af;
+            border-radius: 8px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background-color: #f9fafb;
+            margin-bottom: 24px;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--primary);
+            background-color: #eef2ff;
+        }
+
+        .upload-zone p {
+            margin: 0;
+            font-weight: 500;
+            color: #4b5563;
+        }
+
+        .upload-zone .icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .output-section {
+            display: none; /* Hidden by default */
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #374151;
+        }
+
+        textarea {
+            width: 100%;
+            height: 500px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 15px;
+            line-height: 1.6;
+            resize: vertical;
+            background-color: #f8fafc;
+            color: #334155;
+            outline: none;
+            box-sizing: border-box;
+        }
+
+        textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 1rem;
+            min-width: 150px;
+        }
+
+        .btn-ai {
+            background-color: var(--secondary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-ai:hover {
+            background-color: var(--secondary-hover);
+        }
+
+        .btn-copy {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-copy:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-clear {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .btn-clear:hover {
+            background-color: #dc2626;
+        }
+
+        .status {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            text-align: center;
+            min-height: 20px;
+        }
+        .success { color: #059669; }
+        .error { color: #dc2626; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>長照個案資料提取器</h1>
+    <p class="subtitle">上傳從系統下載的 .html 檔案，自動生成個案摘要</p>
+
+    <div class="upload-zone" id="dropZone">
+        <span class="icon">📂</span>
+        <p>點擊此處選擇檔案 或 將檔案拖曳至此</p>
+        <input type="file" id="fileInput" accept=".html,.htm">
+    </div>
+
+    <div id="statusMsg" class="status"></div>
+
+    <div class="output-section" id="outputSection">
+        <label for="result">提取結果 (可直接編輯)</label>
+        <textarea id="result" spellcheck="false"></textarea>
+        
+        <div class="btn-group">
+            <button class="btn-ai" onclick="generateAIAdvice()">
+                <span>🤖</span> 生成 AI 照顧建議
+            </button>
+            <button class="btn-copy" onclick="copyToClipboard()">📋 複製結果</button>
+            <button class="btn-clear" onclick="resetAll()">🗑️ 清除重來</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 元素選取
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const outputSection = document.getElementById('outputSection');
+    const resultArea = document.getElementById('result');
+    const statusMsg = document.getElementById('statusMsg');
+
+    // 事件監聽
+    dropZone.addEventListener('click', () => fileInput.click());
+    
+    // 拖曳處理
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = '#4f46e5';
+        dropZone.style.backgroundColor = '#eef2ff';
+    });
+
+    dropZone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = '#9ca3af';
+        dropZone.style.backgroundColor = '#f9fafb';
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = '#9ca3af';
+        dropZone.style.backgroundColor = '#f9fafb';
+        
+        if (e.dataTransfer.files.length > 0) {
+            handleFile(e.dataTransfer.files[0]);
+        }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            handleFile(e.target.files[0]);
+        }
+    });
+
+    // 核心處理邏輯
+    function handleFile(file) {
+        if (!file.name.endsWith('.html') && !file.name.endsWith('.htm')) {
+            showStatus('請上傳 .html 或 .htm 格式的檔案', 'error');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const htmlContent = e.target.result;
+                const extractedText = parseHTML(htmlContent);
+                resultArea.value = extractedText;
+                outputSection.style.display = 'block';
+                showStatus('提取成功！', 'success');
+            } catch (err) {
+                console.error(err);
+                showStatus('解析檔案時發生錯誤，請確認檔案格式是否正確。', 'error');
+            }
+        };
+        reader.readAsText(file, 'UTF-8');
+    }
+
+    // 顯示狀態訊息
+    function showStatus(msg, type) {
+        statusMsg.textContent = msg;
+        statusMsg.className = 'status ' + type;
+    }
+
+    // HTML 解析函式
+    function parseHTML(htmlString) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlString, 'text/html');
+
+        const getValueByTh = (keyword) => {
+            const ths = Array.from(doc.querySelectorAll('th'));
+            const target = ths.find(th => th.textContent.includes(keyword));
+            if (target && target.nextElementSibling) {
+                return target.nextElementSibling.innerText.trim();
+            }
+            return "";
+        };
+
+        const getPlanContent = (keyword) => {
+            const ths = Array.from(doc.querySelectorAll('th'));
+            const target = ths.find(th => th.textContent.includes(keyword));
+            if (target && target.nextElementSibling) {
+                const innerText = target.nextElementSibling.innerText.trim();
+                return innerText;
+            }
+            return "";
+        };
+
+        // 1. 案號
+        let caseId = "";
+        const bodyText = doc.body.innerText;
+        const headerMatch = bodyText.match(/個案姓名\/身分證字號：.*\/([A-Z0-9]+)/);
+        if (headerMatch) {
+            caseId = headerMatch[1];
+        } else {
+            const hiddenId = doc.querySelector('input[name="qd111.id"]');
+            if (hiddenId) caseId = hiddenId.value;
+        }
+
+        // 2. 姓名 & 性別
+        let name = getValueByTh("個案姓名");
+        name = name.split('\n')[0].trim();
+        const gender = getValueByTh("性別");
+
+        // 3. 年紀
+        let age = "";
+        const birthStr = getValueByTh("個案生日");
+        if (birthStr) {
+            const parts = birthStr.split('/');
+            if (parts.length === 3) {
+                const rocYear = parseInt(parts[0], 10);
+                const year = 1911 + rocYear;
+                const month = parseInt(parts[1], 10) - 1;
+                const day = parseInt(parts[2], 10);
+                
+                const birthDate = new Date(year, month, day);
+                const today = new Date();
+                
+                let calcAge = today.getFullYear() - birthDate.getFullYear();
+                const m = today.getMonth() - birthDate.getMonth();
+                if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+                    calcAge--;
+                }
+                age = calcAge;
+            }
+        }
+
+        // 4. 身高 & 體重
+        let height = "";
+        let weight = "";
+        const bmiTh = Array.from(doc.querySelectorAll('th')).find(th => th.textContent.includes("身體質量指數"));
+        if (bmiTh && bmiTh.nextElementSibling) {
+            const text = bmiTh.nextElementSibling.innerText;
+            const hMatch = text.match(/身高[：:]\s*(\d+(\.\d+)?)公分/);
+            const wMatch = text.match(/體重[：:]\s*(\d+(\.\d+)?)公斤/);
+            if (hMatch) height = Math.round(parseFloat(hMatch[1]));
+            if (wMatch) weight = Math.round(parseFloat(wMatch[1]));
+        }
+
+        // 5. 語言
+        let languages = [];
+        const langTh = Array.from(doc.querySelectorAll('th')).find(th => th.textContent.includes("常用語言"));
+        if (langTh && langTh.nextElementSibling) {
+            const td = langTh.nextElementSibling;
+            const labels = td.querySelectorAll('label');
+            labels.forEach(lbl => {
+                const img = lbl.querySelector('img');
+                if (img && (img.src.includes('checkbox_checked') || img.src.includes('checked.gif'))) {
+                    languages.push(lbl.textContent.trim());
+                }
+            });
+        }
+        const langStr = languages.join('、') || "未填寫";
+
+        // 6. 地址
+        const address = getValueByTh("居住(通訊)地址");
+
+        // 7. 主聯絡人
+        let contactName = getValueByTh("聯絡人姓名");
+        let contactPhone = getValueByTh("聯絡人手機");
+
+        // 8. 服務內容
+        let serviceContent = getPlanContent("計畫執行規劃");
+
+        // 9. 個案現況 (過濾邏輯：只保留 一、二、三)
+        let statusRaw = getPlanContent("計畫目標");
+        
+        if (!statusRaw || statusRaw.length < 5) {
+            statusRaw = getPlanContent("計畫簡述");
+        }
+
+        // 執行過濾：截取到 "四、" 之前
+        let filteredStatus = statusRaw;
+        // 找 "四、" 的位置
+        const limitIndex = filteredStatus.indexOf("四、");
+        if (limitIndex !== -1) {
+            filteredStatus = filteredStatus.substring(0, limitIndex);
+        }
+        // 如果沒有 "四、"，嘗試找分隔線 "====" 
+        const separatorIndex = filteredStatus.indexOf("====");
+        if (separatorIndex !== -1) {
+            filteredStatus = filteredStatus.substring(0, separatorIndex);
+        }
+        filteredStatus = filteredStatus.trim();
+
+        // 格式組裝
+        const output = `(${caseId}) 
+個案姓名：${name} 
+性別: ${gender} 
+年紀： ${age} 
+身高： ${height} 
+體重： ${weight} 
+語言: ${langStr} 
+地址：${address} 
+主聯絡人： ${contactName} 
+連絡電話：${contactPhone} 
+服務內容 
+${serviceContent} 
+一、個案現況 
+${filteredStatus} 
+
+#個案資料建立`;
+
+        return output;
+    }
+
+    // AI 照顧建議功能 (Vibe Coding: 規則基礎的 AI 模擬)
+    function generateAIAdvice() {
+        const text = resultArea.value;
+        if (!text) {
+            alert("請先上傳檔案或輸入內容！");
+            return;
+        }
+
+        let adviceList = [];
+        
+        // 規則庫 (可自行擴充)
+        const rules = [
+            { keywords: ["高血壓", "血壓"], advice: "⚠️ 監測血壓：每日定時量測血壓，注意飲食鹽分攝取，避免劇烈情緒波動。" },
+            { keywords: ["糖尿病", "血糖", "胰島素"], advice: "⚠️ 血糖控制：注意飲食糖分控制，定時服藥/施打胰島素，每日檢查足部是否有傷口（預防糖尿病足）。" },
+            { keywords: ["失智", "阿滋海默", "認知", "記憶", "迷路", "走失"], advice: "🧠 認知照護：建議配戴防走失手環或定位器，建立規律作息，多進行懷舊療法或認知活動，對話時語氣需溫和。" },
+            { keywords: ["跌倒", "不穩", "搖晃", "乏力", "拐杖", "輪椅"], advice: "🚶 防跌注意：居家環境需移除障礙物，浴室建議加裝扶手與防滑墊，起身時請個案先坐床沿 3 分鐘避免姿勢性低血壓。" },
+            { keywords: ["中風", "偏癱", "肢體無力"], advice: "💪 復能運動：鼓勵患側肢體活動，避免關節攣縮，協助翻身拍背（若臥床），注意吞嚥功能防止嗆咳。" },
+            { keywords: ["重聽", "聽力"], advice: "👂 溝通技巧：說話時請面對個案，語速放慢、音量適中，可搭配手勢或圖卡輔助溝通。" },
+            { keywords: ["獨居"], advice: "🏠 獨居關懷：居服員需加強電話問安，留意個案心情變化，協助連結社區送餐或緊急救援系統資源。" },
+            { keywords: ["管路", "鼻胃管", "尿管"], advice: "⚕️ 管路照護：注意管路清潔與固定，觀察是否有脫落或阻塞，留意管路周圍皮膚狀況。" },
+            { keywords: ["壓傷", "褥瘡", "臥床"], advice: "🛏️ 皮膚照護：每 2 小時協助翻身，保持皮膚清潔乾燥，使用氣墊床或減壓輔具。" }
+        ];
+
+        // 掃描關鍵字
+        rules.forEach(rule => {
+            const hasKeyword = rule.keywords.some(k => text.includes(k));
+            if (hasKeyword) {
+                adviceList.push(rule.advice);
+            }
+        });
+
+        // 如果沒有匹配到任何規則，給出通用建議
+        if (adviceList.length === 0) {
+            adviceList.push("❤️ 一般照護：注意個案每日飲食與飲水量，觀察精神狀態變化，保持居家環境通風與安全。");
+        }
+
+        // 檢查是否已經有 "AI 照顧注意" 區塊
+        const separator = "\nAI 照顧注意：\n";
+        let newContent = "";
+        
+        if (text.includes("AI 照顧注意：")) {
+            // 如果已經有，更新它 (截掉舊的，換新的)
+            const parts = text.split("AI 照顧注意：");
+            newContent = parts[0].trim() + separator + adviceList.join("\n") + "\n";
+        } else {
+            // 如果沒有，加在最後面
+            newContent = text.trim() + "\n\n" + separator + adviceList.join("\n");
+        }
+
+        resultArea.value = newContent;
+        
+        // 視覺回饋
+        const btn = document.querySelector('.btn-ai');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = "✨ 生成完畢！";
+        setTimeout(() => {
+            btn.innerHTML = originalText;
+        }, 1500);
+        
+        // 捲動到底部讓用戶看到
+        resultArea.scrollTop = resultArea.scrollHeight;
+    }
+
+    function copyToClipboard() {
+        if (!resultArea.value) return;
+        resultArea.select();
+        document.execCommand('copy');
+        
+        const btn = document.querySelector('.btn-copy');
+        const originalText = btn.textContent;
+        btn.textContent = '✅ 已複製！';
+        setTimeout(() => {
+            btn.textContent = originalText;
+        }, 2000);
+    }
+
+    function resetAll() {
+        resultArea.value = '';
+        fileInput.value = '';
+        outputSection.style.display = 'none';
+        statusMsg.textContent = '';
+        statusMsg.className = 'status';
+        
+        dropZone.style.borderColor = '#9ca3af';
+        dropZone.style.backgroundColor = '#f9fafb';
+    }
+</script>
+
+</body>
+</html>
